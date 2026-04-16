@@ -613,9 +613,9 @@
                                             <td class="px-4 py-2 text-center font-bold text-slate-900">{{ device.total
                                                 }}</td>
                                             <td class="px-4 py-2 text-center font-semibold text-green-600">{{
-                                                device.passed }}</td>
+                                                device.passed || '' }}</td>
                                             <td class="px-4 py-2 text-center font-semibold text-red-600">{{
-                                                device.failed }}</td>
+                                                device.failed || '' }}</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -630,8 +630,8 @@
                                                 <strong>{{ device.total }}</strong> {{ device.type }}
                                             </span>
                                             <div class="flex text-right mr-1 font-bold">
-                                                <span class="w-12" :class="{'text-green-700': device.passed > 0}">{{ device.passed }}</span>
-                                                <span class="w-12 ml-4" :class="{'text-red-700': device.failed > 0}">{{ device.failed }}</span>
+                                                <span class="w-12" :class="{'text-green-700': device.passed > 0}">{{ device.passed || '' }}</span>
+                                                <span class="w-12 ml-4" :class="{'text-red-700': device.failed > 0}">{{ device.failed || '' }}</span>
                                             </div>
                                         </div>
                                         <div v-if="(serialData[normalizeAccount(entry.account_number)] || []).some(s => s.DeviceType === device.type.toUpperCase() && !s.Inactive) && isSerialEnabled(device.type)" class="w-full mt-0.5 pl-4">
