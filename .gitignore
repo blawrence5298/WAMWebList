@@ -1,0 +1,29 @@
+# Virtual environment
+.venv/
+venv/
+ENV/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# PyInstaller / Executables
+build/
+dist/
+*.exe
+*.spec
+
+# Scraping / Temp data
+downloads/
+scratch/
+Scraping Experiments/
+
+# Local settings / AI tools
+.gemini/
+.idea/
+.vscode/
+
+# Project specific
+CalCatsExports/

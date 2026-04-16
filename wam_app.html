@@ -1,0 +1,1571 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WAM Unchecked Devices List</title>
+    <!-- Tailwind CSS v4 CDN -->
+    <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+    <!-- Vue 3 CDN -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- SheetJS CDN -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        h1,
+        h2,
+        h3 {
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+
+            body {
+                background-color: white !important;
+                font-size: 10pt;
+                line-height: 1.1;
+            }
+
+            .max-w-7xl {
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            main {
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+
+            /* Page Breaks between cities */
+            .page-break {
+                page-break-after: always !important;
+                break-after: page !important;
+            }
+
+            .mb-12 {
+                margin-bottom: 2rem !important;
+            }
+
+            .text-3xl {
+                font-size: 20px !important;
+                margin-bottom: 5px !important;
+                border-bottom: 2px solid #2563eb !important;
+                padding-bottom: 0.25rem !important;
+                color: #1e293b !important;
+            }
+
+            .gap-6 {
+                gap: 0.5rem !important;
+            }
+
+            /* Stacked Locations (Remove card/tile styling in print) */
+            .p-6 {
+                padding: 0 !important;
+                margin-bottom: 0 !important;
+                border: none !important;
+                box-shadow: none !important;
+                background-color: transparent !important;
+            }
+
+            .rounded-xl {
+                border-radius: 0 !important;
+            }
+
+            .shadow-sm,
+            .shadow-md {
+                box-shadow: none !important;
+            }
+
+            /* Show inline device list in print, hide table */
+            .print-only {
+                display: block !important;
+            }
+
+            /* Hide the redundant city badge in print */
+            .bg-slate-100.px-3.py-1 {
+                display: none !important;
+            }
+
+            .mb-4,
+            .mt-1 {
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            /* Kill the gap between address block and device table */
+            .p-6>div:first-child {
+                margin-bottom: 0 !important;
+                padding-bottom: 0 !important;
+            }
+
+            .text-xl {
+                font-size: 11pt !important;
+                font-weight: bold !important;
+                color: #0f172a !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            .text-slate-500 {
+                font-size: 9pt !important;
+                color: #475569 !important;
+            }
+
+            .text-slate-500 {
+                font-size: 9pt !important;
+                color: #64748b !important;
+            }
+
+
+            /* Extra-compact table body */
+            .overflow-hidden.border {
+                border: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            table th {
+                border-bottom: 1px solid #cbd5e1 !important;
+                padding: 2px 4px !important;
+                font-size: 8pt !important;
+                color: #475569 !important;
+                background-color: transparent !important;
+            }
+
+            table td {
+                padding: 1px 4px !important;
+                font-size: 9pt !important;
+            }
+
+            .break-inside-avoid {
+                break-inside: avoid !important;
+            }
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+
+<body class="text-slate-900 antialiased">
+    <div id="app" class="min-h-screen">
+        <!-- Header / Controls (No Print) -->
+        <header class="no-print sticky top-0 z-50 glass border-b border-slate-200 mb-8">
+            <!-- Top Bar: Branding & Global Actions -->
+            <div
+                class="max-w-7xl mx-auto px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100/50">
+                <div class="flex items-center gap-4">
+                    <h1
+                        WAM Reports
+                        <span class="text-[10px] font-normal opacity-50 bg-blue-100 text-blue-800 px-1 py-0.5 rounded ml-2">v2.2</span>
+                    </h1>
+                    <span v-if="cacheDate" class="text-xs text-slate-400 font-medium hidden sm:inline-block mt-1">
+                        Cached: {{ cacheDate }}
+                    </span>
+                </div>
+
+                <div v-if="dataLoaded" class="flex flex-wrap items-center gap-3">
+                    <div class="flex items-center gap-3 bg-white border border-slate-200 rounded-lg px-3 py-2 cursor-pointer hover:bg-slate-50 transition-all select-none shadow-sm"
+                        @click="usePageBreaks = !usePageBreaks">
+                        <div class="relative w-8 h-4 rounded-full transition-colors duration-200 border border-slate-200"
+                            :class="usePageBreaks ? 'bg-blue-600 border-blue-600' : 'bg-slate-100'">
+                            <div class="absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full shadow-sm transition-transform duration-200 transform"
+                                :style="{ transform: usePageBreaks ? 'translateX(16px)' : 'translateX(0)' }">
+                            </div>
+                        </div>
+                        <span class="text-xs font-bold uppercase text-slate-700 tracking-wider">Page Breaks</span>
+                    </div>
+
+                    <button @click="handlePrint"
+                        class="bg-blue-50 text-blue-700 hover:bg-blue-100 px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                            <rect x="6" y="14" width="12" height="8"></rect>
+                        </svg>
+                        <span>Print Report</span>
+                    </button>
+
+                    <button @click="exportToExcel"
+                        class="bg-blue-600 text-white hover:bg-blue-700 px-4 py-2 rounded-xl text-sm font-bold shadow-sm shadow-blue-200 transition-all flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <span>Export Excel</span>
+                    </button>
+
+                    <button @click="dataLoaded = false"
+                        class="bg-white text-blue-600 border border-blue-200 hover:border-blue-400 hover:bg-blue-50 px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
+                            <path d="M21 3v5h-5"></path>
+                        </svg>
+                        Update Data
+                    </button>
+
+                    <div class="relative">
+                        <button @click="showScrapeDropdown = !showScrapeDropdown" :disabled="serialLoading"
+                            class="bg-blue-700 text-white hover:bg-blue-800 px-4 py-2 rounded-xl text-sm font-bold shadow-sm shadow-blue-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 group">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                            </svg>
+                            Update Serials
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" :class="{'rotate-180': showScrapeDropdown}" class="transition-transform ml-1">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        </button>
+
+                        <div v-if="showScrapeDropdown"
+                            class="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden">
+                            <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center">
+                                <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Device Types</span>
+                                <button @click="scrapeTypes = scrapeTypes.length === SERIAL_ENABLED_TYPES.length ? [] : [...SERIAL_ENABLED_TYPES]"
+                                    class="text-[10px] font-bold text-blue-600 hover:text-blue-800 uppercase tracking-wider">
+                                    {{ scrapeTypes.length === SERIAL_ENABLED_TYPES.length ? 'Clear All' : 'Select All' }}
+                                </button>
+                            </div>
+                            <div class="max-h-48 overflow-y-auto py-1">
+                                <label v-for="type in SERIAL_ENABLED_TYPES" :key="'hdr-'+type"
+                                    class="flex items-center gap-3 px-4 py-2 hover:bg-blue-50 cursor-pointer transition-colors group">
+                                    <input type="checkbox" :checked="scrapeTypes.includes(type)" @change="toggleScrapeType(type)"
+                                        class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                                    <span class="text-sm font-medium text-slate-700 group-hover:text-blue-900">{{ type }}</span>
+                                </label>
+                            </div>
+                            <div class="px-4 py-3 border-t border-slate-100 bg-slate-50">
+                                <button @click="showScrapeDropdown = false; updateSerialNumbers()" :disabled="scrapeTypes.length === 0"
+                                    class="w-full bg-blue-600 text-white hover:bg-blue-700 px-4 py-2 rounded-lg text-sm font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm shadow-blue-100">
+                                    Scrape {{ scrapeTypes.length }} Type{{ scrapeTypes.length !== 1 ? 's' : '' }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Bar: Filters -->
+            <div v-if="dataLoaded" class="max-w-7xl mx-auto px-6 py-3 flex flex-wrap items-center gap-4 bg-white/50">
+                <div class="flex items-center gap-2 pr-2 sm:border-r border-slate-200">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                        class="text-slate-400">
+                        <line x1="4" y1="21" x2="4" y2="14"></line>
+                        <line x1="4" y1="10" x2="4" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12" y2="3"></line>
+                        <line x1="20" y1="21" x2="20" y2="16"></line>
+                        <line x1="20" y1="12" x2="20" y2="3"></line>
+                        <line x1="1" y1="14" x2="7" y2="14"></line>
+                        <line x1="9" y1="8" x2="15" y2="8"></line>
+                        <line x1="17" y1="16" x2="23" y2="16"></line>
+                    </svg>
+                    <span
+                        class="text-xs font-bold uppercase tracking-wider text-slate-500 hidden sm:inline-block">Filters</span>
+                </div>
+
+                <div class="flex items-center gap-3 bg-white border border-slate-200 rounded-lg px-3 py-2 cursor-pointer hover:bg-slate-50 transition-all select-none shadow-sm"
+                    @click="showAllLocations = !showAllLocations">
+                    <div class="relative w-8 h-4 rounded-full transition-colors duration-200 border border-slate-200"
+                        :class="showAllLocations ? 'bg-blue-600 border-blue-600' : 'bg-slate-100'">
+                        <div class="absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full shadow-sm transition-transform duration-200 transform"
+                            :style="{ transform: showAllLocations ? 'translateX(16px)' : 'translateX(0)' }">
+                        </div>
+                    </div>
+                    <span class="text-xs font-bold uppercase text-slate-700 tracking-wider">All Locations</span>
+                </div>
+
+                <div v-if="currentView === 'devices'"
+                    class="flex items-center gap-3 bg-white border border-slate-200 rounded-lg px-3 py-2 cursor-pointer hover:bg-slate-50 transition-all select-none shadow-sm"
+                    @click="fieldLocationsOnly = !fieldLocationsOnly">
+                    <div class="relative w-8 h-4 rounded-full transition-colors duration-200 border border-slate-200"
+                        :class="fieldLocationsOnly ? 'bg-blue-600 border-blue-600' : 'bg-slate-100'">
+                        <div class="absolute top-0.5 left-0.5 w-3 h-3 bg-white rounded-full shadow-sm transition-transform duration-200 transform"
+                            :style="{ transform: fieldLocationsOnly ? 'translateX(16px)' : 'translateX(0)' }">
+                        </div>
+                    </div>
+                    <span class="text-xs font-bold uppercase text-slate-700 tracking-wider">Field Only</span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 sm:ml-auto">
+                    <select v-model="selectedYear"
+                        class="bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none shadow-sm transition-all focus:border-blue-500">
+                        <option v-for="year in availableYears" :key="year" :value="year">{{ year }}</option>
+                    </select>
+                    <select v-model="selectedCity"
+                        class="bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none shadow-sm transition-all focus:border-blue-500">
+                        <option value="">All Cities</option>
+                        <option v-for="city in cities" :key="city" :value="city">{{ city }}</option>
+                    </select>
+                    <div class="relative w-full sm:w-64 max-w-full z-20">
+                        <div class="flex items-center bg-white border border-slate-200 rounded-lg px-2 focus-within:ring-2 focus-within:border-blue-500 h-[38px] cursor-text transition-all shadow-sm"
+                            @click="showDeviceDropdown = true; $refs.deviceSearchInput && $refs.deviceSearchInput.focus()">
+
+                            <span v-if="selectedDeviceTypes.length === 0 && !deviceSearch"
+                                class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-600 pointer-events-none truncate pr-8">
+                                All Device Types
+                            </span>
+                            <span v-else-if="selectedDeviceTypes.length > 0 && !deviceSearch"
+                                class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-blue-600 pointer-events-none truncate pr-8">
+                                {{ selectedDeviceTypes.length }} Selected
+                            </span>
+
+                            <input type="text" v-model="deviceSearch" ref="deviceSearchInput"
+                                class="w-full bg-transparent outline-none text-sm text-slate-900 py-1 pl-1 relative z-20"
+                                @focus="showDeviceDropdown = true" @blur="closeDeviceDropdown" />
+
+                            <button v-if="selectedDeviceTypes.length > 0 || deviceSearch"
+                                @click.stop="selectedDeviceTypes = []; showDeviceDropdown = false; deviceSearch = ''"
+                                class="text-slate-400 hover:text-slate-600 focus:outline-none px-1 relative z-20 ml-auto flex-shrink-0">
+                                &times;
+                            </button>
+                        </div>
+
+                        <div v-show="showDeviceDropdown"
+                            class="absolute top-full right-0 mt-1 w-full sm:w-80 bg-white border border-slate-200 rounded-lg shadow-xl z-50 max-h-60 overflow-y-auto">
+                            <!-- Select All Option -->
+                            <div @mousedown.prevent="selectedDeviceTypes = []; deviceSearch = ''; showDeviceDropdown = false"
+                                class="px-3 py-2 text-sm font-semibold text-blue-600 hover:bg-blue-50 cursor-pointer border-b border-slate-200 sticky top-0 bg-white">
+                                All Device Types
+                            </div>
+
+                            <div v-if="availableDeviceTypes.length === 0"
+                                class="px-3 py-2 text-sm text-slate-500 italic">No types found</div>
+                            <div v-for="type in availableDeviceTypes" :key="type"
+                                @mousedown.prevent="selectDeviceType(type)"
+                                class="px-3 py-2 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700 cursor-pointer border-b border-slate-100 last:border-b-0">
+                                {{ type }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="max-w-7xl mx-auto px-6 pb-12">
+            <!-- Drop Zone -->
+            <div v-if="!dataLoaded" class="no-print">
+                <div @dragover.prevent="dragOver = true" @dragleave.prevent="dragOver = false"
+                    @drop.prevent="handleDrop"
+                    :class="['border-2 border-dashed rounded-2xl p-12 transition-all flex flex-col items-center justify-center text-center', 
+                            dragOver ? 'border-blue-500 bg-blue-50' : 'border-slate-300 bg-white hover:border-slate-400']">
+                    <div class="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mb-6">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <path d="M12 18v-6" />
+                            <path d="m9 15 3 3 3-3" />
+                        </svg>
+                    </div>
+                    <h2 class="text-xl font-semibold mb-2">Drag and drop Excel files</h2>
+                    <p class="text-slate-500 mb-6">Drop <span class="font-medium text-slate-700">Location</span> and
+                        <span class="font-medium text-slate-700">Inspection</span> exports here
+                    </p>
+
+                    <div class="flex flex-col items-center gap-4">
+                        <input type="file" id="file-input" multiple accept=".xlsx" class="hidden"
+                            @change="handleFileInput">
+                        
+                        <div class="flex flex-wrap justify-center gap-4">
+                            <button @click="autoSyncData" :disabled="loadingStatus !== '' || serialLoading"
+                                class="bg-blue-600 text-white hover:bg-blue-700 px-6 py-3 rounded-xl font-bold transition-all shadow-lg shadow-blue-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="7 10 12 15 17 10"></polyline>
+                                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                                </svg>
+                                Auto-Sync CalCATS
+                            </button>
+
+                            <!-- Serial Scrape Dropdown Button -->
+                            <div class="relative" v-if="dataLoaded">
+                                <button @click="showScrapeDropdown = !showScrapeDropdown" :disabled="loadingStatus !== '' || serialLoading"
+                                    class="bg-blue-700 text-white hover:bg-blue-800 px-6 py-3 rounded-xl font-bold transition-all shadow-lg shadow-blue-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 group">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                                    </svg>
+                                    Update Serials
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" :class="{'rotate-180': showScrapeDropdown}" class="transition-transform ml-1">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                    </svg>
+                                </button>
+
+                                <!-- Dropdown Panel -->
+                                <div v-if="showScrapeDropdown"
+                                    class="absolute left-1/2 -translate-x-1/2 mt-2 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden">
+                                    <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center">
+                                        <span class="text-xs font-bold text-slate-500 uppercase tracking-widest">Device Types</span>
+                                        <button @click="scrapeTypes = scrapeTypes.length === SERIAL_ENABLED_TYPES.length ? [] : [...SERIAL_ENABLED_TYPES]"
+                                            class="text-[10px] font-bold text-blue-600 hover:text-blue-800 uppercase tracking-wider">
+                                            {{ scrapeTypes.length === SERIAL_ENABLED_TYPES.length ? 'Clear All' : 'Select All' }}
+                                        </button>
+                                    </div>
+                                    <div class="max-h-48 overflow-y-auto py-1">
+                                        <label v-for="type in SERIAL_ENABLED_TYPES" :key="type"
+                                            class="flex items-center gap-3 px-4 py-2 hover:bg-blue-50 cursor-pointer transition-colors group">
+                                            <input type="checkbox" :checked="scrapeTypes.includes(type)" @change="toggleScrapeType(type)"
+                                                class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                                            <span class="text-sm font-medium text-slate-700 group-hover:text-blue-900">{{ type }}</span>
+                                        </label>
+                                    </div>
+                                    <div class="px-4 py-3 border-t border-slate-100 bg-slate-50">
+                                        <button @click="showScrapeDropdown = false; updateSerialNumbers()" :disabled="scrapeTypes.length === 0"
+                                            class="w-full bg-blue-600 text-white hover:bg-blue-700 px-4 py-2 rounded-lg text-sm font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm shadow-blue-100">
+                                            Scrape {{ scrapeTypes.length }} Type{{ scrapeTypes.length !== 1 ? 's' : '' }}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button onclick="document.getElementById('file-input').click()" :disabled="loadingStatus !== '' || serialLoading"
+                                class="bg-white text-slate-700 hover:bg-slate-50 px-6 py-3 rounded-xl font-bold transition-all shadow-sm border border-slate-200 disabled:opacity-50 disabled:cursor-not-allowed">
+                                Manually Select
+                            </button>
+                        </div>
+
+                        <!-- Serial Progress Bar -->
+                        <div v-if="serialLoading" class="mt-8 w-full max-w-md flex flex-col gap-2 mx-auto">
+                            <div class="flex justify-between text-xs font-bold text-blue-700 uppercase tracking-widest">
+                                <span class="truncate pr-4">Scraping: {{ serialProgress.account }}</span>
+                                <span class="whitespace-nowrap">{{ serialProgress.current }} / {{ serialProgress.total }}</span>
+                            </div>
+                            <div class="h-3 w-full bg-slate-100 rounded-full overflow-hidden border border-slate-200 shadow-inner">
+                                <div class="h-full bg-linear-to-r from-blue-400 to-blue-600 transition-all duration-300" 
+                                     :style="{ width: (serialProgress.current / serialProgress.total * 100) + '%' }"></div>
+                            </div>
+                        </div>
+                        <div v-if="loadingStatus"
+                            class="mt-4 flex items-center gap-3 text-sm font-medium text-slate-600">
+                            <svg class="animate-spin h-5 w-5 text-blue-600" xmlns="http://www.w3.org/2000/svg"
+                                fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
+                                    stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor"
+                                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+                                </path>
+                            </svg>
+                            {{ loadingStatus }}
+                        </div>
+                        
+                        <div v-if="!loadingStatus" class="mt-6 border-t border-slate-100 pt-6 w-full">
+                            <button @click="dataLoaded = true"
+                                class="text-slate-500 hover:text-slate-800 text-sm font-semibold flex items-center gap-2 transition-colors mx-auto">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                                    <polyline points="12 19 5 12 12 5"></polyline>
+                                </svg>
+                                Cancel and return to reports
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Filter Legend (Device Tiles) -->
+            <div v-if="dataLoaded && selectedDeviceTypes.length > 0" class="no-print mb-8">
+                <div class="flex items-center gap-2 mb-3">
+                    <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest">Filtered Device Types</h3>
+                    <div class="h-px bg-slate-200 flex-1"></div>
+                    <button @click="selectedDeviceTypes = []"
+                        class="text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors uppercase tracking-wider">
+                        Clear All
+                    </button>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <div v-for="type in selectedDeviceTypes" :key="'legend-' + type"
+                        class="group flex items-center gap-2 bg-white border border-blue-200 shadow-sm shadow-blue-50 rounded-lg px-3 py-2 text-sm font-bold text-blue-800 hover:border-blue-300 hover:shadow transition-all">
+                        <span>{{ type }}</span>
+                        <button @click="removeDeviceType(type)"
+                            class="text-blue-400 hover:text-red-500 hover:bg-red-50 rounded-md p-0.5 transition-colors focus:outline-none leading-none flex items-center justify-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"
+                                fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+                                stroke-linejoin="round">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- List Results -->
+            <div v-if="dataLoaded" class="list-container">
+                <div v-for="(cityData, city) in groupedData" :key="city"
+                    :class="['mb-12 last:mb-0', usePageBreaks ? 'page-break' : '']">
+                    <h2
+                        class="text-3xl font-bold border-b-4 border-blue-600 mb-8 pb-2 text-slate-800 uppercase tracking-tight">
+                        {{ city }}
+                    </h2>
+
+                    <div class="grid grid-cols-1 gap-6">
+                        <div v-for="entry in cityData" :key="entry.location_name + entry.address"
+                            class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow break-inside-avoid">
+                            <!-- Location Title (Both Web & Print) -->
+                            <div class="flex justify-between items-baseline no-print mb-4">
+                                <div class="flex-1">
+                                    <div class="flex justify-between items-baseline mb-1">
+                                        <h3 class="text-xl font-bold text-slate-900 leading-tight">{{
+                                            entry.location_name }}</h3>
+                                        <div class="flex items-center gap-2 ml-4">
+                                            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                                                Last Insp: {{ entry.lastInspection }}
+                                            </span>
+                                            <button @click="updateLocationSerials(entry)" 
+                                                :disabled="serialLoading || locationLoading[normalizeAccount(entry.account_number)]"
+                                                class="p-1 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-all disabled:opacity-30 disabled:cursor-not-allowed group"
+                                                :title="'Update serials for ' + entry.location_name">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" :class="{'animate-spin text-blue-600': locationLoading[normalizeAccount(entry.account_number)]}" class="group-hover:rotate-180 transition-transform duration-500">
+                                                    <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                                                    <path d="M3 3v5h5"></path>
+                                                    <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+                                                    <path d="M16 16h5v5"></path>
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <p class="text-slate-500 text-sm mt-0">{{ entry.address }}</p>
+                                </div>
+                                <div
+                                    class="bg-slate-100 px-3 py-1 rounded-full text-xs font-bold text-slate-600 uppercase no-print ml-4">
+                                    {{ city }}
+                                </div>
+                            </div>
+
+                            <!-- Print-Only Header Block (Extreme Density) -->
+                            <div class="hidden print:block mb-1">
+                                <div class="flex justify-between items-baseline pb-0.5">
+                                    <span class="text-[11pt] font-extrabold uppercase text-slate-900">{{
+                                        entry.location_name }}</span>
+                                    <span class="text-[9pt] font-extrabold uppercase text-slate-900 ml-4">
+                                        Last Routine Inspection: {{ entry.lastInspection }}
+                                    </span>
+                                </div>
+                                <div
+                                    class="flex justify-between items-baseline mt-1 font-bold text-[10pt] leading-none mb-0.5 uppercase tracking-tighter">
+                                    <span class="text-slate-900">{{ entry.address }}</span>
+                                    <div class="flex text-right mr-1 text-slate-900">
+                                        <span class="w-12">Passed</span>
+                                        <span class="w-12 ml-4">Failed</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="overflow-hidden border border-slate-100 rounded-lg no-print">
+                                <table class="w-full text-sm">
+                                    <thead
+                                        class="bg-slate-50 text-slate-500 font-medium uppercase text-[10px] tracking-wider">
+                                        <tr>
+                                            <th class="px-4 py-2 text-left"><span class="no-print">Device Type</span>
+                                            </th>
+                                            <th class="px-4 py-2 text-center w-24">Total</th>
+                                            <th class="px-4 py-2 text-center w-24 text-green-600">Passed</th>
+                                            <th class="px-4 py-2 text-center w-24 text-red-600">Failed</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        <tr v-for="(device, dIdx) in entry.devices" :key="dIdx">
+                                            <td class="px-4 py-2">
+                                                <div class="font-medium text-slate-700" :class="{'underline font-extrabold': (serialData[normalizeAccount(entry.account_number)] || []).some(s => s.DeviceType === device.type.toUpperCase() && !s.Inactive) && isSerialEnabled(device.type)}">
+                                                    {{ device.total }} {{ device.type }}
+                                                </div>
+                                                <div v-if="(serialData[normalizeAccount(entry.account_number)] || []).some(s => s.DeviceType === device.type.toUpperCase() && !s.Inactive) && isSerialEnabled(device.type)" class="mt-1 space-y-0.5">
+                                                    <div v-for="(sn, snIdx) in serialData[normalizeAccount(entry.account_number)].filter(s => s.DeviceType === device.type.toUpperCase() && !s.Inactive)" :key="dIdx + '-' + snIdx" class="text-[11px] text-slate-500 font-normal ml-2">
+                                                        {{ sn.Manufacturer }} {{ sn.Model }} <span class="text-slate-900 font-mono">{{ sn.SerialNumber }}</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td class="px-4 py-2 text-center font-bold text-slate-900">{{ device.total
+                                                }}</td>
+                                            <td class="px-4 py-2 text-center font-semibold text-green-600">{{
+                                                device.passed }}</td>
+                                            <td class="px-4 py-2 text-center font-semibold text-red-600">{{
+                                                device.failed }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Print-only inline device list -->
+                            <div class="print-only" style="display:none">
+                                    <div v-for="(device, pIdx) in entry.devices" :key="'p-' + pIdx"
+                                        class="flex flex-col text-[9pt] leading-tight py-0.5">
+                                        <div class="flex justify-between items-baseline">
+                                            <span class="font-medium text-slate-800" :style="(serialData[normalizeAccount(entry.account_number)] || []).some(s => s.DeviceType === device.type.toUpperCase() && !s.Inactive) && isSerialEnabled(device.type) ? 'text-decoration: underline;' : ''">
+                                                <strong>{{ device.total }}</strong> {{ device.type }}
+                                            </span>
+                                            <div class="flex text-right mr-1 font-bold">
+                                                <span class="w-12" :class="{'text-green-700': device.passed > 0}">{{ device.passed }}</span>
+                                                <span class="w-12 ml-4" :class="{'text-red-700': device.failed > 0}">{{ device.failed }}</span>
+                                            </div>
+                                        </div>
+                                        <div v-if="(serialData[normalizeAccount(entry.account_number)] || []).some(s => s.DeviceType === device.type.toUpperCase() && !s.Inactive) && isSerialEnabled(device.type)" class="w-full mt-0.5 pl-4">
+                                            <div v-for="(sn, snIdx) in serialData[normalizeAccount(entry.account_number)].filter(s => s.DeviceType === device.type.toUpperCase() && !s.Inactive)" :key="'p-' + pIdx + '-' + snIdx" class="text-[8pt] text-slate-700 block">
+                                                {{ sn.Manufacturer }} {{ sn.Model }} {{ sn.SerialNumber }}
+                                            </div>
+                                        </div>
+                                    </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="Object.keys(groupedData).length === 0" class="text-center py-24">
+                    <h2 class="text-2xl font-bold text-slate-400">No results match the current filters</h2>
+                    <button @click="resetFilters" class="mt-4 text-blue-600 font-semibold hover:underline">Reset
+                        Filters</button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Settings (Floating) -->
+        <div class="no-print fixed bottom-6 right-6 z-[100]">
+            <button @click="showSettings = !showSettings"
+                class="bg-blue-600 p-3 rounded-full shadow-2xl hover:bg-blue-700 transition-all text-white focus:outline-hidden ring-4 ring-white/50">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path
+                        d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V22a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+                    <circle cx="12" cy="12" r="3" />
+                </svg>
+            </button>
+            <div v-if="showSettings"
+                class="absolute bottom-16 right-0 w-48 bg-white rounded-xl shadow-xl border border-slate-100 p-2 transform origin-bottom-right transition-all">
+                <button @click="restoreBackup"
+                    class="w-full text-left text-xs px-4 py-2.5 rounded-lg hover:bg-slate-50 text-slate-700 font-bold uppercase tracking-wider">
+                    Restore Last Data
+                </button>
+                <div class="h-px bg-slate-100 my-1"></div>
+                <button @click="clearCache"
+                    class="w-full text-left text-xs px-4 py-2.5 rounded-lg hover:bg-red-50 text-red-600 font-bold uppercase tracking-wider">
+                    Clear All Data
+                </button>
+            </div>
+        </div>
+        
+        <!-- Footer / Version -->
+        <footer class="no-print pb-8 pt-4">
+            <div class="max-w-7xl mx-auto px-6 flex items-center justify-center gap-4">
+                <span class="text-[10px] font-mono text-slate-300 bg-slate-50 px-2 py-0.5 rounded border border-slate-100">Logic v2.2</span>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted } = Vue;
+
+        createApp({
+            setup() {
+                console.log("%c >>> WAM APP V2.2 LOADED <<< ", "background: #4f46e5; color: white; font-weight: bold; padding: 4px; border-radius: 4px;");
+                let dbInstance = null; // Track open connection to prevent deletion blocking
+                const dataLoaded = ref(false);
+                const rawData = ref([]);
+                const dragOver = ref(false);
+                const loadingStatus = ref('');
+                const selectedCity = ref('');
+                const selectedDeviceTypes = ref([]);
+                const deviceSearch = ref('');
+                const showDeviceDropdown = ref(false);
+                const selectedYear = ref(new Date().getFullYear());
+                const showAllLocations = ref(false);
+                const showSettings = ref(false);
+                const cacheDate = ref(null);
+                const fieldLocationsOnly = ref(true);
+                const currentView = ref('devices');
+                const usePageBreaks = ref(true);
+                const serialLoading = ref(false);
+                const serialProgress = ref({ current: 0, total: 0, account: '' });
+                const serialData = ref({}); // { account_number: { type: [serials] } }
+                const serialMetadata = ref({}); // { account_number: lastScrapedTimestamp }
+                const scrapeTypes = ref(['COMPUTING']); // Selected types to scrape
+                const showScrapeDropdown = ref(false);
+                const locationLoading = ref({}); // { acct: boolean }
+
+                const toggleScrapeType = (type) => {
+                    const idx = scrapeTypes.value.indexOf(type);
+                    if (idx === -1) scrapeTypes.value.push(type);
+                    else scrapeTypes.value.splice(idx, 1);
+                };
+
+                const normalizeAccount = (acct) => {
+                    if (!acct) return '';
+                    return String(acct).trim();
+                };
+
+                const SERIAL_ENABLED_TYPES = computed(() => {
+                    if (!deviceTypes.value) return [];
+                    return deviceTypes.value.filter(t => {
+                        const ut = t.toUpperCase();
+                        return !DEFAULT_EXCLUSIONS.some(ex => ut.includes(ex));
+                    }).sort();
+                });
+
+                const isSerialEnabled = (type) => {
+                    if (!type) return false;
+                    const t = type.toUpperCase();
+                    return SERIAL_ENABLED_TYPES.value.some(target => t === target.toUpperCase());
+                };
+
+                // --- Exclusions ---
+                const DEFAULT_EXCLUSIONS = [
+                    "PACKAGE INSPECTION REPORT",
+                    "PACKAGE INSPECTION",
+                    "PRICE VERIFICATION",
+                    "SCANNER",
+                    "PETROLEUM",
+                    "JUNK DEALER AUDIT",
+                    "LOCATION FEE"
+                ];
+
+                const FIELD_EXCLUSIONS = [
+                    ...DEFAULT_EXCLUSIONS,
+                    "AIR & WATER",
+                    "ELECTRIC SUBMTR",
+                    "VAPOR SUBMTR",
+                    "WATER SUBMTR",
+                    "NON-COMMERCIAL",
+                    "WHOLESALE",
+                    "FARMERS MARKET",
+                    "FARMER'S MARKET"
+                ];
+
+                // --- IndexedDB Cache Logic ---
+                const DB_NAME = 'WAM_Cache_DB';
+                const STORE_NAME = 'report_data';
+
+                const initDB = () => new Promise((resolve, reject) => {
+                    const request = indexedDB.open(DB_NAME, 1);
+                    request.onupgradeneeded = (e) => e.target.result.createObjectStore(STORE_NAME);
+                    request.onsuccess = (e) => {
+                        dbInstance = e.target.result;
+                        resolve(dbInstance);
+                    };
+                    request.onerror = (e) => reject(e.error);
+                });
+
+                const saveToCache = async (data) => {
+                    const db = await initDB();
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    const store = tx.objectStore(STORE_NAME);
+
+                    // Multi-step: Get current, Put as backup, Put new as latest
+                    const current = await new Promise(r => {
+                        const req = store.get('latest');
+                        req.onsuccess = () => r(req.result);
+                        req.onerror = () => r(null);
+                    });
+                    
+                    if (current) {
+                        await new Promise(r => {
+                            const req = store.put(current, 'backup');
+                            req.onsuccess = () => r();
+                        });
+                    }
+
+                    const timestamp = new Date().toLocaleString();
+                    const entry = { 
+                        data: JSON.parse(JSON.stringify(data)), 
+                        serials: JSON.parse(JSON.stringify(serialData.value)), 
+                        serialMetadata: JSON.parse(JSON.stringify(serialMetadata.value)),
+                        timestamp 
+                    };
+                    
+                    await new Promise(r => {
+                        const req = store.put(entry, 'latest');
+                        req.onsuccess = () => r();
+                    });
+                    
+                    cacheDate.value = timestamp;
+                };
+
+                const restoreBackup = async () => {
+                    try {
+                        const db = await initDB();
+                        const tx = db.transaction(STORE_NAME, 'readwrite');
+                        const store = tx.objectStore(STORE_NAME);
+                        const result = await new Promise(r => {
+                            const req = store.get('backup');
+                            req.onsuccess = () => r(req.result);
+                        });
+
+                        if (result) {
+                            // Move backup to latest
+                            store.put(result, 'latest');
+                            rawData.value = result.data;
+                            cacheDate.value = result.timestamp;
+                            dataLoaded.value = true;
+                            showSettings.value = false;
+                        } else {
+                            alert("No backup found.");
+                        }
+                    } catch (e) {
+                        console.error("Restore failed", e);
+                    }
+                };
+
+                const loadFromCache = async () => {
+                    try {
+                        const db = await initDB();
+                        const tx = db.transaction(STORE_NAME, 'readonly');
+                        const store = tx.objectStore(STORE_NAME);
+                        const result = await new Promise(r => {
+                            const req = store.get('latest');
+                            req.onsuccess = () => r(req.result);
+                        });
+                        if (result) {
+                            rawData.value = result.data;
+                            serialData.value = result.serials || {};
+                            serialMetadata.value = result.serialMetadata || {};
+                            cacheDate.value = result.timestamp;
+                            dataLoaded.value = true;
+
+                            // Log summary to console for the user
+                            const count = Object.keys(serialData.value).length;
+                            if (count > 0) {
+                                console.log(`%c WAM Cache: ${count} locations with serial numbers restored.`, "color: #4f46e5; font-weight: bold;");
+                            }
+                        }
+                    } catch (e) { console.error("Cache load failed", e); }
+                };
+
+                const clearCache = async () => {
+                    if (!confirm("Are you sure? This will wipe EVERYTHING, including the account list and all scraped serials. You will need to re-sync from CalCATS.")) return;
+                    
+                    // 1. Wipe memory instantly
+                    dataLoaded.value = false;
+                    rawData.value = [];
+                    cacheDate.value = null;
+                    serialData.value = {};
+                    serialMetadata.value = {};
+                    showSettings.value = false;
+
+                    // 2. FORCE-CLOSE the connection so it can be deleted
+                    if (dbInstance) {
+                        dbInstance.close();
+                        dbInstance = null;
+                    }
+
+                    // 3. Delete the primary database and any potential legacy ones
+                    indexedDB.deleteDatabase('WAM_Serial_DB'); // Legacy name check
+                    localStorage.clear(); // Just in case
+                    
+                    const deleteDB = indexedDB.deleteDatabase(DB_NAME);
+                    
+                    deleteDB.onsuccess = () => {
+                        console.log("%c WAM Cache: Database deleted successfully.", "color: #ef4444; font-weight: bold;");
+                        window.location.reload();
+                    };
+                    
+                    deleteDB.onerror = (e) => {
+                        console.error("Database deletion failed", e);
+                        // Fallback: clear the variables at least
+                        window.location.reload();
+                    };
+                    
+                    deleteDB.onblocked = () => {
+                        // If it's still blocked, it means another tab is open
+                        alert("Clear blocked by another open tab. Please close other instances of this app and try again.");
+                        window.location.reload();
+                    };
+                };
+
+                onMounted(() => loadFromCache());
+
+                const autoSyncData = async () => {
+                    loadingStatus.value = 'Connecting to CalCATS API (this may take up to a minute)...';
+                    try {
+                        const response = await fetch('/api/export', { method: 'POST' });
+                        if (!response.ok) {
+                            throw new Error(`HTTP error! status: ${response.status}`);
+                        }
+                        const result = await response.json();
+                        
+                        if (result.success) {
+                            loadingStatus.value = 'Downloading Excel generated reports...';
+                            
+                            const rbUrl = `/api/download?path=${encodeURIComponent(result.routebook_path)}`;
+                            const ihUrl = `/api/download?path=${encodeURIComponent(result.inspection_path)}`;
+                            
+                            const rbRes = await fetch(rbUrl);
+                            const rbBlob = await rbRes.blob();
+                            
+                            const ihRes = await fetch(ihUrl);
+                            const ihBlob = await ihRes.blob();
+                            
+                            const rbFile = new File([rbBlob], "routebook.xlsx", {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+                            const ihFile = new File([ihBlob], "inspection.xlsx", {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+                            
+                            // Let the existing logic handle parsing and display
+                            await processFiles([rbFile, ihFile]);
+                            return true;
+                        } else {
+                            alert("Auto-Sync Failed: " + (result.error || "Unknown error"));
+                            loadingStatus.value = '';
+                            return false;
+                        }
+                    } catch (error) {
+                        console.error('Auto-Sync error:', error);
+                        alert("Could not connect to local API server. Are you running the application via start_app.bat?");
+                        loadingStatus.value = '';
+                        return false;
+                    }
+                };
+
+                const updateSerialNumbers = async () => {
+                    if (serialLoading.value) return;
+
+                    // Switch to sync/progress view
+                    dataLoaded.value = false;
+
+                    // If no data loaded, we need to sync first
+                    if (!rawData.value || rawData.value.length === 0) {
+                        try {
+                            const synced = await autoSyncData();
+                            if (!synced) {
+                                // If sync failed or was canceled, return to reports if we had some data, 
+                                // otherwise stay on sync page
+                                if (rawData.value && rawData.value.length > 0) dataLoaded.value = true;
+                                return;
+                            }
+                        } catch (err) {
+                            console.error("Auto-sync failed before serial update", err);
+                            if (rawData.value && rawData.value.length > 0) dataLoaded.value = true;
+                            return;
+                        }
+                    }
+
+                    // Find all accounts that have any of the selected device types AND need update
+                    const accountsToScrape = new Map(); // Normalized ID -> Original ID
+                    rawData.value.forEach(loc => {
+                        const rawAcct = loc.account_number;
+                        const acct = normalizeAccount(rawAcct);
+                        if (!acct) return;
+
+                        const hasTargetType = loc.devices.some(d => {
+                            const t = d.type.toUpperCase();
+                            return scrapeTypes.value.some(target => t.includes(target));
+                        });
+
+                        if (!hasTargetType) return;
+
+                        // Smart Skip: Scrape if NO data, or if Inspection > Last Scrape, or if specific type missing
+                        const lastScrapedStr = serialMetadata.value[acct];
+                        const lastScrapedDate = lastScrapedStr ? new Date(lastScrapedStr) : new Date(0);
+                        const lastInspectionDate = loc.lastInspectionISO ? new Date(loc.lastInspectionISO) : new Date(0);
+
+                        const needsScrape = !serialData.value[acct] || 
+                                          (lastInspectionDate > lastScrapedDate) ||
+                                          scrapeTypes.value.some(target => {
+                                              const inCache = (serialData.value[acct] || []).some(s => s.DeviceType.includes(target));
+                                              return !inCache;
+                                          });
+
+                        if (needsScrape) {
+                            accountsToScrape.set(acct, rawAcct);
+                        }
+                    });
+
+                    console.log(`Smart Sync: Found ${accountsToScrape.size} accounts needing updates.`);
+
+                    if (accountsToScrape.size === 0) {
+                        alert("All locations are already up-to-date for the selected device types, or no matching locations were found.");
+                        return;
+                    }
+
+                    serialLoading.value = true;
+                    serialProgress.value = { current: 0, total: accountsToScrape.size, account: 'Initializing...' };
+
+                    try {
+                        const response = await fetch('/api/serial_numbers', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ accounts: Array.from(accountsToScrape.values()) })
+                        });
+
+                        const reader = response.body.getReader();
+                        const decoder = new TextDecoder();
+                        let buffer = "";
+
+                        while (true) {
+                            const { done, value } = await reader.read();
+                            if (done) break;
+
+                            buffer += decoder.decode(value, { stream: true });
+                            const lines = buffer.split("\n");
+                            buffer = lines.pop();
+
+                            for (const line of lines) {
+                                if (!line.trim()) continue;
+                                const msg = JSON.parse(line);
+                                if (msg.current) {
+                                    serialProgress.value = { 
+                                        current: msg.current, 
+                                        total: msg.total, 
+                                        account: msg.account 
+                                    };
+                                } else if (msg.success) {
+                                    // Merge data with reactivity and normalization
+                                    const newData = {};
+                                    const ts = new Date().toISOString();
+                                    Object.keys(msg.data).forEach(acct => {
+                                        const clean = normalizeAccount(acct);
+                                        newData[clean] = msg.data[acct];
+                                        serialMetadata.value[clean] = ts;
+                                    });
+                                    serialData.value = { ...serialData.value, ...newData };
+                                } else if (msg.error) {
+                                    throw new Error(msg.error);
+                                }
+                            }
+                        }
+                        
+                        // Force save cache
+                        saveToCache(rawData.value);
+                        
+                    } finally {
+                        serialLoading.value = false;
+                        // Return to reports if we have data to show
+                        if (rawData.value && rawData.value.length > 0) {
+                            dataLoaded.value = true;
+                        }
+                    }
+                };
+
+                const updateLocationSerials = async (entry) => {
+                    const acct = entry.account_number;
+                    const cleanAcct = normalizeAccount(acct);
+                    if (!acct || serialLoading.value || locationLoading.value[cleanAcct]) return;
+
+                    locationLoading.value[cleanAcct] = true;
+                    try {
+                        const response = await fetch('/api/serial_numbers', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ accounts: [acct] })
+                        });
+
+                        const reader = response.body.getReader();
+                        const decoder = new TextDecoder();
+                        let buffer = "";
+
+                        while (true) {
+                            const { done, value } = await reader.read();
+                            if (done) break;
+                            buffer += decoder.decode(value, { stream: true });
+                            const lines = buffer.split("\n");
+                            buffer = lines.pop();
+                            for (const line of lines) {
+                                if (!line.trim()) continue;
+                                const msg = JSON.parse(line);
+                                if (msg.success) {
+                                    const ts = new Date().toISOString();
+                                    const newData = {};
+                                    Object.keys(msg.data).forEach(a => {
+                                        const c = normalizeAccount(a);
+                                        newData[c] = msg.data[a];
+                                        serialMetadata.value[c] = ts;
+                                    });
+                                    serialData.value = { ...serialData.value, ...newData };
+                                } else if (msg.error) {
+                                    throw new Error(msg.error);
+                                }
+                            }
+                        }
+                        saveToCache(rawData.value);
+                    } catch (error) {
+                        console.error('Single serial sync error:', error);
+                        alert("Failed to update serial numbers for this location: " + error.message);
+                    } finally {
+                        locationLoading.value[cleanAcct] = false;
+                    }
+                };
+
+                // --- File Processing Logic ---
+                const handleFileInput = (e) => processFiles(e.target.files);
+                const handleDrop = (e) => {
+                    dragOver.value = false;
+                    processFiles(e.dataTransfer.files);
+                };
+
+                const getHeaders = (workbook, hint) => {
+                    // CalCATS exports usually put data in the 'Details' sheet.
+                    const sheetName = workbook.SheetNames.find(n => n.toLowerCase().includes('details')) || 
+                                     workbook.SheetNames[workbook.SheetNames.length - 1];
+                    console.log(`Searching for headers in sheet: "${sheetName}"`);
+                    const sheet = workbook.Sheets[sheetName];
+                    const data = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+                    let headerRowIndex = 0;
+                    for (let i = 0; i < Math.min(data.length, 25); i++) {
+                        const row = data[i];
+                        if (!row) continue;
+                        const rowStr = row.map(cell => String(cell || '').toLowerCase()).join(' ');
+                        const hasName = rowStr.includes('location name') || rowStr.includes('business name');
+                        const hasType = rowStr.includes('device') || rowStr.includes('type');
+                        const hasAcct = rowStr.includes('account');
+                        
+                        if (hasName && (hasType || hasAcct || rowStr.includes(hint.toLowerCase()))) {
+                            headerRowIndex = i;
+                            console.log(`Matched header row at index ${i}:`, row);
+                            break;
+                        }
+                    }
+                    return { headers: data[headerRowIndex] || [], rows: data.slice(headerRowIndex + 1) };
+                };
+
+                const processFiles = async (files) => {
+                    if (files.length < 2) {
+                        alert("Please select both Location and Inspection files.");
+                        return;
+                    }
+
+                    loadingStatus.value = 'Processing Excel files...';
+                    try {
+                        let locationFile = Array.from(files).find(f => f.name.toLowerCase().includes('location') || f.size < 300000);
+                        let inspectionFile = Array.from(files).find(f => f.name.toLowerCase().includes('inspection') || f.size >= 300000);
+                        if (!locationFile || !inspectionFile) { locationFile = files[0]; inspectionFile = files[1]; }
+
+                        const readAsWorkbook = (file) => new Promise((resolve) => {
+                            const reader = new FileReader();
+                            reader.onload = (e) => resolve(XLSX.read(e.target.result, { type: 'array', cellDates: true }));
+                            reader.readAsArrayBuffer(file);
+                        });
+
+                        const wbLoc = await readAsWorkbook(locationFile);
+                        const wbIns = await readAsWorkbook(inspectionFile);
+
+                        const { headers: hLoc, rows: rLoc } = getHeaders(wbLoc, '# Devices');
+                        const { headers: hIns, rows: rIns } = getHeaders(wbIns, 'Inspection Date');
+
+                        const getColIndex = (headers, hints, takeLast = false) => {
+                            if (!headers) return undefined;
+                            const hLower = headers.map(h => String(h || '').toLowerCase().trim());
+                            const indices = [];
+                            
+                            // hints can be a string or an array of strings (keywords)
+                            const hintList = Array.isArray(hints) ? hints : [hints];
+                            
+                            hLower.forEach((val, i) => {
+                                // For a match, the header must contain all keywords in the hint
+                                const match = hintList.every(keyword => val.includes(keyword.toLowerCase()));
+                                if (match) indices.push(i);
+                            });
+                            
+                            return takeLast ? indices[indices.length - 1] : indices[0];
+                        };
+
+                        const normalizeString = (str) => {
+                            if (str === null || str === undefined) return '';
+                            return String(str).trim().replace(/\s+/g, ' ').toUpperCase();
+                        };
+
+                        const idxLocName = getColIndex(hLoc, 'location name') || getColIndex(hLoc, 'business name') || getColIndex(hLoc, 'name');
+                        const idxLocAddr = getColIndex(hLoc, 'address line 1', false) || getColIndex(hLoc, 'address', false);
+                        const idxLocCity = getColIndex(hLoc, 'city', false);
+                        const idxLocType = getColIndex(hLoc, ['device', 'type']) || getColIndex(hLoc, 'type');
+                        const idxLocTotal = getColIndex(hLoc, '# devices') || getColIndex(hLoc, 'total');
+
+                        const idxInsName = getColIndex(hIns, 'location name') || getColIndex(hIns, 'name');
+                        const idxInsType = getColIndex(hIns, ['device', 'type']) || getColIndex(hIns, 'type');
+                        const idxInsPassed = getColIndex(hIns, '# passed') || getColIndex(hIns, 'passed');
+                        const idxInsFailed = getColIndex(hIns, '# failed') || getColIndex(hIns, 'failed');
+                        const idxInsDate = getColIndex(hIns, 'inspection date') || getColIndex(hIns, 'date');
+                        const idxLocAcct = getColIndex(hLoc, ['account', 'number']) || getColIndex(hLoc, 'account #') || getColIndex(hLoc, 'acct #');
+                        const idxLocLastInsp = getColIndex(hLoc, 'last routine inspection') || getColIndex(hLoc, 'last inspection');
+
+                        const insMap = new Map();
+                        let totalInspections = 0;
+                        rIns.forEach(row => {
+                            const locName = normalizeString(row[idxInsName]);
+                            const devType = normalizeString(row[idxInsType]);
+                            if (!locName || !devType) return;
+                            totalInspections++;
+                            const key = `${locName}|${devType}`;
+                            const rawDate = row[idxInsDate];
+                            if (!rawDate) return;
+
+                            let date;
+                            if (rawDate instanceof Date) {
+                                date = rawDate;
+                            } else if (typeof rawDate === 'number') {
+                                // Excel serial date to JS Date
+                                date = new Date(Math.round((rawDate - 25569) * 86400 * 1000));
+                            } else {
+                                date = new Date(rawDate);
+                            }
+
+                            const year = date.getFullYear();
+                            if (isNaN(year) || year < 1990) return;
+
+                            if (!insMap.has(key)) insMap.set(key, {});
+                            const years = insMap.get(key);
+                            if (!years[year]) years[year] = { passed: 0, failed: 0 };
+                            years[year].passed += parseInt(row[idxInsPassed]) || 0;
+                            years[year].failed += parseInt(row[idxInsFailed]) || 0;
+                        });
+
+                        console.log(`Discovered Column Indices: Name=${idxLocName}, Addr=${idxLocAddr}, Type=${idxLocType}, Acct=${idxLocAcct}`);
+
+                        const locations = new Map();
+                        rLoc.forEach((row, i) => {
+                            const locName = normalizeString(row[idxLocName]);
+                            if (!locName) return;
+                            
+                            const devType = normalizeString(row[idxLocType] || 'Unknown');
+                            const total = parseInt(row[idxLocTotal]) || 0;
+                            const addr = normalizeString(row[idxLocAddr] || 'No Address');
+                            const city = normalizeString(row[idxLocCity] || 'Unknown City');
+                            const acct = normalizeString(row[idxLocAcct] || '');
+
+                            const rawLastInsp = row[idxLocLastInsp] || '';
+                            let dateObj = null;
+                            if (rawLastInsp !== null && rawLastInsp !== undefined && rawLastInsp !== '') {
+                                if (rawLastInsp instanceof Date) {
+                                    dateObj = rawLastInsp;
+                                } else if (typeof rawLastInsp === 'number') {
+                                    dateObj = new Date(Math.round((rawLastInsp - 25569) * 86400 * 1000));
+                                } else {
+                                    const str = rawLastInsp.toString().trim();
+                                    const numericSerial = parseFloat(str);
+                                    if (!isNaN(numericSerial) && numericSerial > 1000 && /^\d+(\.\d+)?$/.test(str)) {
+                                        dateObj = new Date(Math.round((numericSerial - 25569) * 86400 * 1000));
+                                    } else {
+                                        const d = new Date(str);
+                                        if (!isNaN(d.getTime())) dateObj = d;
+                                    }
+                                }
+                                if (dateObj && (dateObj.getFullYear() < 1990 || dateObj.getFullYear() > 2100)) {
+                                    dateObj = null;
+                                }
+                            }
+
+                             if (i < 5) console.log(`[Processor] Sample Row ${i}: Name="${locName}", Acct="${acct}", Type="${devType}"`);
+
+                            const key = `${locName}|${addr}|${city}`;
+                            const mergeKey = `${locName}|${devType}`;
+                            const insRecords = insMap.get(mergeKey) || {};
+                            
+                            if (Object.keys(insRecords).length > 0) {
+                                // console.log(`[Processor] MATCH FOUND: ${mergeKey}`);
+                            }
+
+                            if (!locations.has(key)) {
+                                locations.set(key, {
+                                    location_name: locName,
+                                    address: addr,
+                                    city: city,
+                                    account_number: acct,
+                                    lastInspection: dateObj ? dateObj.toLocaleDateString() : 'N/A',
+                                    devices: [],
+                                    total_devices: 0,
+                                    latestDateObj: dateObj
+                                });
+                            } else {
+                                const loc = locations.get(key);
+                                if (dateObj && (!loc.latestDateObj || dateObj > loc.latestDateObj)) {
+                                    loc.latestDateObj = dateObj;
+                                }
+                            }
+                            locations.get(key).devices.push({ type: devType, total, yearly: insRecords });
+                        });
+
+                        const final = Array.from(locations.values()).map(loc => {
+                            const lri = loc.latestDateObj;
+                            loc.lastInspectionISO = lri ? lri.toISOString() : null;
+                            delete loc.latestDateObj;
+                            return { ...loc, lastInspection: lri ? lri.toLocaleDateString() : 'N/A' };
+                        }).filter(l => l.devices.length > 0);
+                        
+                        // Summary Statistics
+                        let matchedCount = 0;
+                        final.forEach(loc => {
+                            loc.devices.forEach(d => {
+                                if (Object.keys(d.yearly).length > 0) matchedCount++;
+                            });
+                        });
+
+                        console.log(`[Processor] Successfully parsed ${final.length} locations.`);
+                        console.log(`[Processor] Matched ${matchedCount} device categories with inspection history records.`);
+                        console.log(`[Processor] Total inspections indexed: ${totalInspections}`);
+                        rawData.value = final;
+                        dataLoaded.value = true;
+
+                        // Save results to browser cache
+                        await saveToCache(final);
+
+                    } catch (e) {
+                        console.error(e);
+                        alert("Error processing files: " + e.message);
+                    } finally { loadingStatus.value = ''; }
+                };
+
+                const viewFilteredData = computed(() => {
+                    const isDevicesView = currentView.value === 'devices';
+                    const exclusions = isDevicesView ? (fieldLocationsOnly.value ? FIELD_EXCLUSIONS : DEFAULT_EXCLUSIONS) : DEFAULT_EXCLUSIONS;
+
+                    return rawData.value.map(loc => {
+                        const devicesWithStatus = loc.devices.map(d => {
+                            const yearData = d.yearly[selectedYear.value] || { passed: 0, failed: 0 };
+                            return { ...d, passed: yearData.passed, failed: yearData.failed };
+                        });
+
+                        const visibleDevices = devicesWithStatus.filter(d => {
+                            const normalizedType = d.type.toUpperCase().trim();
+                            
+                            // Check against active view exclusions (Field Only logic)
+                            const isInActiveExclusions = exclusions.some(ex => {
+                                const pattern = ex.toUpperCase().trim();
+                                return normalizedType.includes(pattern);
+                            });
+
+                            const belongsToView = isDevicesView ? !isInActiveExclusions : DEFAULT_EXCLUSIONS.some(ex => normalizedType.includes(ex.toUpperCase().trim()));
+
+                            // Debug logging specifically for suspected issues like Patterson
+                            if (loc.city.toUpperCase().includes('PATTERSON')) {
+                                console.log(`[v2.2 Filter Debug] City: ${loc.city}, Type: ${normalizedType}, IsFieldOnly: ${fieldLocationsOnly.value}, isInExcl: ${isInActiveExclusions}, belongsToView: ${belongsToView}`);
+                            }
+
+                            if (!belongsToView) return false;
+
+                            // Apply "Show All Locations" logic (Filter out locations where all devices are inspected)
+                            if (!showAllLocations.value) {
+                                return d.passed < d.total;
+                            }
+                            return true;
+                        });
+
+                        return { ...loc, devices: visibleDevices };
+                    }).filter(loc => loc.devices.length > 0);
+                });
+
+                const cities = computed(() => {
+                    const set = new Set();
+                    viewFilteredData.value.forEach(loc => {
+                        if (loc.city) set.add(loc.city.trim());
+                    });
+                    return [...set].sort((a, b) => a.localeCompare(b));
+                });
+
+                const deviceTypes = computed(() => {
+                    const set = new Set();
+                    viewFilteredData.value.forEach(loc => loc.devices.forEach(dev => set.add(dev.type)));
+                    return [...set].sort();
+                });
+
+                const availableYears = computed(() => {
+                    const years = new Set();
+                    years.add(new Date().getFullYear());
+                    rawData.value.forEach(loc => {
+                        loc.devices.forEach(dev => {
+                            Object.keys(dev.yearly).forEach(y => years.add(parseInt(y)));
+                        });
+                    });
+                    return [...years].sort((a, b) => b - a);
+                });
+
+                const availableDeviceTypes = computed(() => {
+                    const search = deviceSearch.value.toLowerCase().trim();
+                    if (!deviceTypes.value) return [];
+                    return deviceTypes.value.filter(t =>
+                        !selectedDeviceTypes.value.includes(t) &&
+                        t.toLowerCase().includes(search)
+                    );
+                });
+
+                const selectDeviceType = (type) => {
+                    selectedDeviceTypes.value.push(type);
+                    deviceSearch.value = '';
+                };
+
+                const removeDeviceType = (type) => {
+                    selectedDeviceTypes.value = selectedDeviceTypes.value.filter(t => t !== type);
+                };
+
+                const handleDelete = () => {
+                    if (deviceSearch.value === '' && selectedDeviceTypes.value.length > 0) {
+                        selectedDeviceTypes.value.pop();
+                    }
+                };
+
+                const closeDeviceDropdown = () => {
+                    setTimeout(() => {
+                        showDeviceDropdown.value = false;
+                        deviceSearch.value = '';
+                    }, 150);
+                };
+
+                const filteredData = computed(() => {
+                    return viewFilteredData.value.filter(loc => {
+                        const cityMatch = !selectedCity.value || loc.city === selectedCity.value;
+                        
+                        // Device type match:
+                        // If selectedDeviceTypes is active, only show locations that have at least one of those types
+                        // THAT ALSO SURVIVED the viewFilteredData logic
+                        const typeMatch = selectedDeviceTypes.value.length === 0 || 
+                                          loc.devices.some(d => selectedDeviceTypes.value.includes(d.type));
+                                          
+                        return cityMatch && typeMatch;
+                    });
+                });
+
+                const groupedData = computed(() => {
+                    const groups = {};
+                    const sorted = [...filteredData.value].sort((a, b) => a.city.localeCompare(b.city) || a.location_name.localeCompare(b.location_name));
+                    sorted.forEach(item => {
+                        if (!groups[item.city]) groups[item.city] = [];
+                        groups[item.city].push(item);
+                    });
+                    return groups;
+                });
+
+                const exportToExcel = () => {
+                    const exportRows = [];
+                    // Use filteredData to respect user's active filters
+                    filteredData.value.forEach(loc => {
+                        const acct = normalizeAccount(loc.account_number);
+                        loc.devices.forEach(dev => {
+                            const allSerials = (serialData.value[acct] || []);
+                            // Only include active serials that match this device type
+                            const activeSerials = allSerials.filter(s => 
+                                s.DeviceType === dev.type.toUpperCase() && !s.Inactive
+                            );
+
+                            if (activeSerials.length > 0 && isSerialEnabled(dev.type)) {
+                                // One row for EACH serial number, count = 1
+                                activeSerials.forEach(sn => {
+                                    exportRows.push({
+                                        "Account #": loc.account_number,
+                                        "Business Name": loc.location_name,
+                                        "Address": loc.address,
+                                        "City": loc.city,
+                                        "Device Type": dev.type,
+                                        "Manufacturer": sn.Manufacturer,
+                                        "Model": sn.Model,
+                                        "Serial Number": sn.SerialNumber,
+                                        "Status": "ACTIVE",
+                                        "Count": 1,
+                                        "Last Insp": loc.last_inspection || ''
+                                    });
+                                });
+                            } else {
+                                // Single row for the device type, count = total count
+                                exportRows.push({
+                                    "Account #": loc.account_number,
+                                    "Business Name": loc.location_name,
+                                    "Address": loc.address,
+                                    "City": loc.city,
+                                    "Device Type": dev.type,
+                                    "Manufacturer": "",
+                                    "Model": "",
+                                    "Serial Number": "",
+                                    "Status": "",
+                                    "Count": dev.total,
+                                    "Last Insp": loc.last_inspection || ''
+                                });
+                            }
+                        });
+                    });
+
+                    if (exportRows.length === 0) {
+                        alert("No data available to export.");
+                        return;
+                    }
+
+                    const wb = XLSX.utils.book_new();
+                    const ws = XLSX.utils.json_to_sheet(exportRows);
+                    
+                    // Column Widths
+                    const wscols = [
+                        {wch: 12}, {wch: 35}, {wch: 35}, {wch: 15}, {wch: 25},
+                        {wch: 15}, {wch: 15}, {wch: 20}, {wch: 10}, {wch: 10}, {wch: 15}
+                    ];
+                    ws['!cols'] = wscols;
+
+                    XLSX.utils.book_append_sheet(wb, ws, "WAM Export");
+                    XLSX.writeFile(wb, `WAM_Export_${new Date().toISOString().split('T')[0]}.xlsx`);
+                };
+
+                const handlePrint = () => window.print();
+
+                const resetFilters = () => {
+                    selectedCity.value = '';
+                    selectedDeviceTypes.value = [];
+                    deviceSearch.value = '';
+                    selectedYear.value = new Date().getFullYear();
+                    showAllLocations.value = false;
+                    fieldLocationsOnly.value = true;
+                };
+
+                 const logCacheSummary = () => {
+                    const detailed = [];
+                    Object.keys(serialData.value).forEach(acct => {
+                        (serialData.value[acct] || []).forEach(d => {
+                            detailed.push({
+                                Account: acct,
+                                Type: d.DeviceType,
+                                Make: d.Manufacturer,
+                                Model: d.Model,
+                                SN: d.SerialNumber,
+                                Status: d.Inactive ? 'INACTIVE' : 'ACTIVE',
+                                Scraped: serialMetadata.value[acct] ? new Date(serialMetadata.value[acct]).toLocaleString() : 'N/A'
+                            });
+                        });
+                    });
+                    if (detailed.length === 0) {
+                        console.log("No serial data found in cache.");
+                    } else {
+                        console.log("%c WAM Cache: Detailed Device List", "color: #4f46e5; font-weight: bold; font-size: 14px;");
+                        console.table(detailed);
+                    }
+                };
+
+                return {
+                    dataLoaded, rawData, dragOver, loadingStatus, selectedCity, selectedYear, showAllLocations, showSettings, cacheDate,
+                    fieldLocationsOnly, currentView, usePageBreaks, selectedDeviceTypes, deviceSearch, showDeviceDropdown,
+                    cities, deviceTypes, availableYears, groupedData, filteredData, availableDeviceTypes,
+                    handleFileInput, handleDrop, resetFilters, clearCache, restoreBackup, handlePrint,
+                    selectDeviceType, removeDeviceType, handleDelete, closeDeviceDropdown, autoSyncData,
+                    updateSerialNumbers, serialLoading, serialProgress, serialData, serialMetadata, saveToCache, normalizeAccount, isSerialEnabled, scrapeTypes, toggleScrapeType, showScrapeDropdown, SERIAL_ENABLED_TYPES: SERIAL_ENABLED_TYPES,
+                    logCacheSummary, exportToExcel, updateLocationSerials, locationLoading
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+
+</html>
